@@ -860,10 +860,7 @@ public class Server {
                 computeThreadPool)
             : CompletableFuture.runAsync(Registries.CREATIVE::initDisabled, computeThreadPool);
         CompletableFuture<Void> recipeF = recipesEnabled
-            ? creativeF.thenRunAsync(registryCache != null
-                                     ? () -> Registries.RECIPE.init(registryCache.getRecipePktBytes())
-                                     : Registries.RECIPE::init,
-            computeThreadPool)
+            ? creativeF.thenRunAsync(Registries.RECIPE::init, computeThreadPool)
             : CompletableFuture.runAsync(Registries.RECIPE::initDisabled, computeThreadPool);
 
         CompletableFuture<Void> miscF = CompletableFuture.runAsync(() -> {

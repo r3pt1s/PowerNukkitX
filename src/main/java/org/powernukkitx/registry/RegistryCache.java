@@ -35,7 +35,6 @@ import java.util.Map;
  *   <li>{@link ItemRuntimeIdRegistry} – full state (maps + palette)</li>
  *   <li>{@link BlockStateRegistry}   – vanilla block colour map</li>
  *   <li>{@link CreativeItemRegistry} – groups, items, index constants</li>
- *   <li>{@link RecipeRegistry}       – encoded {@code CraftingDataPacket} buffer</li>
  *   <li>{@link BiomeRegistry}        – name map, string list, uncompressed definition NBT</li>
  * </ul>
  *
@@ -45,18 +44,16 @@ import java.util.Map;
 @Slf4j
 public final class RegistryCache {
     private static final byte[] MAGIC = {'P', 'N', 'X', 'C'};
-    private static final byte SCHEMA_VERSION = 2;
+    private static final byte SCHEMA_VERSION = 3; // 3: dropped the recipe packet section (Gson could not read it back)
 
     private static final byte SECTION_ITEM_RUNTIMEID = 1;
     private static final byte SECTION_BLOCK_STATE_COLORS = 2;
     private static final byte SECTION_CREATIVE = 3;
-    private static final byte SECTION_RECIPE_PACKET = 4;
     private static final byte SECTION_BIOME = 5;
 
     private byte[] itemRtIdBytes;
     private byte[] blockColorBytes;
     private byte[] creativeBytes;
-    private byte[] recipePktBytes;
     private byte[] biomeBytes;
 
     private RegistryCache() {
@@ -99,7 +96,6 @@ public final class RegistryCache {
                     case SECTION_ITEM_RUNTIMEID -> cache.itemRtIdBytes = data;
                     case SECTION_BLOCK_STATE_COLORS -> cache.blockColorBytes = data;
                     case SECTION_CREATIVE -> cache.creativeBytes = data;
-                    case SECTION_RECIPE_PACKET -> cache.recipePktBytes = data;
                     case SECTION_BIOME -> cache.biomeBytes = data;
                     default -> log.debug("Registry cache: unknown section id {}, skipping", sectionId);
                 }
@@ -121,7 +117,7 @@ public final class RegistryCache {
 
     private boolean isComplete() {
         return itemRtIdBytes != null && blockColorBytes != null
-            && creativeBytes != null && recipePktBytes != null
+            && creativeBytes != null
             && biomeBytes != null;
     }
 
@@ -148,13 +144,6 @@ public final class RegistryCache {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-    }
-
-    /**
-     * Returns the raw CraftingDataPacket bytes to pass to {@link RecipeRegistry#init(byte[])}.
-     */
-    public byte[] getRecipePktBytes() {
-        return recipePktBytes;
     }
 
     public void restoreBiome(BiomeRegistry reg) {
@@ -184,7 +173,6 @@ public final class RegistryCache {
             writeSection(out, SECTION_ITEM_RUNTIMEID, Registries.ITEM_RUNTIMEID::writeCache);
             writeSection(out, SECTION_BLOCK_STATE_COLORS, BlockStateRegistry::writeColorsToCache);
             writeSection(out, SECTION_CREATIVE, Registries.CREATIVE::writeCache);
-            writeSection(out, SECTION_RECIPE_PACKET, Registries.RECIPE::writePktCache);
             writeSection(out, SECTION_BIOME, Registries.BIOME::writeCache);
 
             out.flush();

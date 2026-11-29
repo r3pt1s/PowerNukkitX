@@ -19,9 +19,6 @@ import org.powernukkitx.utils.Identifier;
 import org.powernukkitx.utils.MinecraftNamespaceComparator;
 import org.powernukkitx.utils.Utils;
 import com.google.common.collect.Collections2;
-import com.google.gson.Gson;
-import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
 import io.netty.util.collection.CharObjectHashMap;
 import io.netty.util.internal.EmptyArrays;
 import it.unimi.dsi.fastutil.ints.Int2ObjectArrayMap;
@@ -33,9 +30,7 @@ import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.cloudburstmc.protocol.bedrock.packet.CraftingDataPacket;
 
-import java.io.DataOutputStream;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -450,19 +445,14 @@ public class RecipeRegistry implements IRegistry<String, Recipe, Recipe> {
         return r.substring(0, r.lastIndexOf("_and_")) + "_" + type.name().toLowerCase(Locale.ENGLISH);
     }
 
-    public static void setCraftingPacket(ByteBuf craftingPacket) {
-        final byte[] data = new byte[craftingPacket.readableBytes()];
-        craftingPacket.readBytes(data);
-        PACKET = new Gson().fromJson(new String(data), CraftingDataPacket.class);
-    }
-
-    void writePktCache(DataOutputStream out) throws IOException {
-        out.write(new Gson().toJson(PACKET).getBytes(StandardCharsets.UTF_8));
-    }
-
     @Override
     public void init() {
-        this.init(null);
+        if (isLoad.getAndSet(true)) return;
+        log.info("Loading recipes...");
+        this.loadRecipes();
+        // The packet is always rebuilt: Gson can't deserialize its ItemDescriptor interfaces from the cache
+        this.rebuildPacket();
+        log.info("Loaded {} recipes.", getRecipeCount());
     }
 
     /**
@@ -489,18 +479,6 @@ public class RecipeRegistry implements IRegistry<String, Recipe, Recipe> {
         pk.setClearRecipes(true);
         PACKET = pk;
         log.info("Recipe registry disabled by gameplay settings; clients will receive an empty recipe book");
-    }
-
-    public void init(byte[] pktBytes) {
-        if (isLoad.getAndSet(true)) return;
-        log.info("Loading recipes...");
-        this.loadRecipes();
-        if (pktBytes != null) {
-            ByteBuf buf = Unpooled.wrappedBuffer(pktBytes);
-            setCraftingPacket(buf);
-            buf.release(); // setCraftingPacket retains it; release the initial reference
-        } else this.rebuildPacket();
-        log.info("Loaded {} recipes.", getRecipeCount());
     }
 
     @Override
